@@ -1,0 +1,24 @@
+# Python virtual environments
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Raw dataset
+dataset/raw/*
+!dataset/raw/.gitkeep
+
+# Cleaned temporary data
+dataset/cleaned/*
+!dataset/cleaned/.gitkeep
+
+# Environment variables
+.env
+
+# VS Code
+.vscode/
