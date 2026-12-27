@@ -60,7 +60,6 @@ st.set_page_config(
 )
 
 
-@st.cache_data
 def load_data():
     if not CLEANED_ORDERS_PATH.is_file():
         st.error(
@@ -71,7 +70,13 @@ def load_data():
         )
         st.stop()
 
-    orders = pd.read_csv(CLEANED_ORDERS_PATH)
+    wanted = {
+        "order_id", "customer_id", "store_id", "city", "status", "gmv",
+        "discount", "delivery_fee", "promised_minutes", "delivered_minutes",
+        "is_test", "created_at_ist",
+    }
+    # Read only the columns the dashboard uses, to save memory
+    orders = pd.read_csv(CLEANED_ORDERS_PATH, usecols=lambda c: c in wanted)
     required_order_columns = {
         "order_id",
         "customer_id",
@@ -490,71 +495,119 @@ def band_chart(data, y, title, text=".2f"):
                color_discrete_map=BAND_COLORS)
 
 
-orders, experiment, customers, stores, rider_cost, cost_sheet = load_data()
+@st.cache_resource(show_spinner="Loading order data...")
+def prepare():
+    """Run the full-period calculations once and share them with all visitors."""
+    orders, experiment, customers, stores, rider_cost, cost_sheet = load_data()
 
-# ---------- Calculations for the full launch period ----------
-validated = orders.loc[within_observation_period(orders)].copy()
-refunds = orders[orders["status"].eq("REFUNDED")]
-if refunds.empty:
-    st.error("The cleaned data has no REFUNDED rows, so net GMV cannot be computed.")
-    st.stop()
-# A refund row is "<order_id>-R"; attach it to its original order
-refund_by_order = refunds.set_index(
-    refunds["order_id"].str.removesuffix("-R")
-)["gmv"].abs()
-validated["refund_gmv"] = validated["order_id"].map(refund_by_order).fillna(0)
+    # ---------- Calculations for the full launch period ----------
+    validated = orders.loc[within_observation_period(orders)].copy()
+    refunds = orders[orders["status"].eq("REFUNDED")]
+    if refunds.empty:
+        st.error("The cleaned data has no REFUNDED rows, so net GMV cannot be computed.")
+        st.stop()
+    # A refund row is "<order_id>-R"; attach it to its original order
+    refund_by_order = refunds.set_index(
+        refunds["order_id"].str.removesuffix("-R")
+    )["gmv"].abs()
+    validated["refund_gmv"] = validated["order_id"].map(refund_by_order).fillna(0)
 
-# Night store cost is split over each store-night's delivered + cancelled orders
-night_activity = validated[
-    validated["status"].isin(["DELIVERED", "CANCELLED"])
-    & validated["night_exact"]
-    & validated["night_enabled"]
-]
-genuine_counts = night_activity.groupby(
-    ["store_id", "order_date"]
-).size().rename("genuine_night_orders").reset_index()
+    # Night store cost is split over each store-night's delivered + cancelled orders
+    night_activity = validated[
+        validated["status"].isin(["DELIVERED", "CANCELLED"])
+        & validated["night_exact"]
+        & validated["night_enabled"]
+    ]
+    genuine_counts = night_activity.groupby(
+        ["store_id", "order_date"]
+    ).size().rename("genuine_night_orders").reset_index()
 
-store_nights = int(stores["night_enabled"].astype(bool).sum()) * len(
-    pd.date_range(LAUNCH_DATE, OBSERVATION_END)
-)
-store_cost = store_nights * cost_sheet["night_store_cost_per_store_per_night_inr"]
-# Every store-night had at least one order, so no cost is left unallocated
-assert store_nights == VALIDATED_STORE_NIGHTS == len(genuine_counts)
+    store_nights = int(stores["night_enabled"].astype(bool).sum()) * len(
+        pd.date_range(LAUNCH_DATE, OBSERVATION_END)
+    )
+    store_cost = store_nights * cost_sheet["night_store_cost_per_store_per_night_inr"]
+    # Every store-night had at least one order, so no cost is left unallocated
+    assert store_nights == VALIDATED_STORE_NIGHTS == len(genuine_counts)
 
-delivered_all = apply_unit_economics(
-    validated[validated["status"].eq("DELIVERED")],
-    rider_cost, cost_sheet, genuine_counts=genuine_counts,
-)
-cancelled = night_activity[night_activity["status"].eq("CANCELLED")].merge(
-    genuine_counts, on=["store_id", "order_date"], how="left"
-)
-cancelled["cancelled_cost"] = (
-    cost_sheet["night_store_cost_per_store_per_night_inr"]
-    / cancelled["genuine_night_orders"]
-)
-night_all = delivered_all[delivered_all["night_exact"]]
-day_all = delivered_all[~delivered_all["night_exact"]]
-night_cm = (
-    night_all["contribution_margin"].sum() - cancelled["cancelled_cost"].sum()
-) / len(night_all)
-day_cm = day_all["contribution_margin"].mean()
+    delivered_all = apply_unit_economics(
+        validated[validated["status"].eq("DELIVERED")],
+        rider_cost, cost_sheet, genuine_counts=genuine_counts,
+    )
+    cancelled = night_activity[night_activity["status"].eq("CANCELLED")].merge(
+        genuine_counts, on=["store_id", "order_date"], how="left"
+    )
+    cancelled["cancelled_cost"] = (
+        cost_sheet["night_store_cost_per_store_per_night_inr"]
+        / cancelled["genuine_night_orders"]
+    )
+    night_all = delivered_all[delivered_all["night_exact"]]
+    day_all = delivered_all[~delivered_all["night_exact"]]
+    night_cm = (
+        night_all["contribution_margin"].sum() - cancelled["cancelled_cost"].sum()
+    ) / len(night_all)
+    day_cm = day_all["contribution_margin"].mean()
 
-summary, users = compute_experiment_metrics(
-    validated, experiment, rider_cost, cost_sheet, genuine_counts
-)
-arm = summary.set_index("experiment_group")
-control, free = arm.loc["control"], arm.loc["free_delivery"]
-lift = (free["delivered_per_user"] / control["delivered_per_user"] - 1) * 100
+    summary, users = compute_experiment_metrics(
+        validated, experiment, rider_cost, cost_sheet, genuine_counts
+    )
+    arm = summary.set_index("experiment_group")
+    control, free = arm.loc["control"], arm.loc["free_delivery"]
+    lift = (free["delivered_per_user"] / control["delivered_per_user"] - 1) * 100
 
-night_by_customer = night_all["customer_id"].value_counts()
-night_repeat = (night_by_customer >= 2).mean() * 100
-night_share = len(night_all) / len(delivered_all) * 100
+    night_by_customer = night_all["customer_id"].value_counts()
+    night_repeat = (night_by_customer >= 2).mean() * 100
+    night_share = len(night_all) / len(delivered_all) * 100
 
-city_night = night_all.groupby("city")["contribution_margin"].agg(["sum", "count"])
-city_night_cm = (
-    (city_night["sum"] - cancelled.groupby("city")["cancelled_cost"].sum())
-    / city_night["count"]
-).sort_values()
+    city_night = night_all.groupby("city")["contribution_margin"].agg(["sum", "count"])
+    city_night_cm = (
+        (city_night["sum"] - cancelled.groupby("city")["cancelled_cost"].sum())
+        / city_night["count"]
+    ).sort_values()
+
+    # Keep only the columns used by the charts, so large tables can be freed
+    delivered_all = delivered_all[[
+        "order_id", "customer_id", "city", "week_label", "hour_band",
+        "experiment_group", "night_exact", "gmv", "refund_gmv",
+        "contribution_margin", "delivered_minutes", "promised_minutes",
+    ]]
+    cancelled = cancelled[[
+        "city", "week_label", "hour_band", "experiment_group", "cancelled_cost",
+    ]]
+    night_all = delivered_all[delivered_all["night_exact"]]
+    day_all = delivered_all[~delivered_all["night_exact"]]
+    return dict(
+        delivered_total=int(orders["status"].eq("DELIVERED").sum()),
+        city_options=sorted(validated["city"].unique()),
+        week_options=sorted(validated["week_label"].unique()),
+        delivered_all=delivered_all, cancelled=cancelled,
+        night_all=night_all, day_all=day_all, summary=summary, users=users,
+        control=control, free=free, lift=lift, night_cm=night_cm,
+        day_cm=day_cm, night_repeat=night_repeat, night_share=night_share,
+        city_night_cm=city_night_cm, store_nights=store_nights,
+        store_cost=store_cost,
+    )
+
+
+prepared = prepare()
+delivered_total = prepared["delivered_total"]
+city_options = prepared["city_options"]
+week_options = prepared["week_options"]
+delivered_all = prepared["delivered_all"]
+cancelled = prepared["cancelled"]
+night_all = prepared["night_all"]
+day_all = prepared["day_all"]
+summary = prepared["summary"]
+users = prepared["users"]
+control = prepared["control"]
+free = prepared["free"]
+lift = prepared["lift"]
+night_cm = prepared["night_cm"]
+day_cm = prepared["day_cm"]
+night_repeat = prepared["night_repeat"]
+night_share = prepared["night_share"]
+city_night_cm = prepared["city_night_cm"]
+store_nights = prepared["store_nights"]
+store_cost = prepared["store_cost"]
 
 # ---------- Header and verdict ----------
 st.markdown(STYLE, unsafe_allow_html=True)
@@ -582,9 +635,7 @@ k4.metric("Night customers who came back", f"{night_repeat:.2f}%")
 # ---------- Filters ----------
 st.sidebar.header("Filters")
 st.sidebar.caption("Filters change the Profit, Service and Cities tabs.")
-city_options = sorted(validated["city"].unique())
 cities = st.sidebar.multiselect("City", city_options, default=city_options)
-week_options = sorted(validated["week_label"].unique())
 first_week, last_week = st.sidebar.select_slider(
     "Weeks (start date)", options=week_options,
     value=(week_options[0], week_options[-1]),
@@ -724,7 +775,7 @@ with tab_answers:
     on_time = lambda d: (d["delivered_minutes"] <= d["promised_minutes"]).mean() * 100
     answers = [
         ("Delivered orders, all 16 weeks",
-         f"{orders['status'].eq('DELIVERED').sum():,}"),
+         f"{delivered_total:,}"),
         ("Net GMV by city since launch",
          ", ".join(f"{i} ₹{v / 1e6:.2f}M" for i, v in ranked.items())),
         ("Night share of orders", f"{night_share:.2f}%"),
