@@ -1,68 +1,35 @@
-# Zippto Night Owl - M5 Interactive Dashboard
+# Zippto Night Owl: are late-night orders making or losing money?
 
-This Streamlit dashboard presents the validated Zippto Night Owl M1-M4 business analysis using the cleaned orders, experiment assignments, stores, rider costs, and cost sheet.
+Data analysis project for India AI Open, Round 2 (Data Analyst, Gen AI).
 
-## Features
+**Live dashboard:** https://zippto-night-owl-analytics-a4smdlrdnjhefscx3wpxys.streamlit.app/
 
-- KPI overview: delivered orders, GMV, AOV and contribution margin per delivered order
-- Night versus day orders, AOV, on-time percentage and contribution margin
-- City revenue and contribution margin comparison
-- Customer repeat rate and order frequency
-- Free-delivery versus control experiment outcomes
-- City, week, hour-band and experiment-group filters
+## Main findings
 
-## Validated scope
+Period: 28 September to 22 November 2026. Night means 00:00 to 04:00 IST.
 
-- Analysis period: 28 September 2026 to 22 November 2026
-- Night: 00:00:00 through 03:59:59 IST
-- Store-night scope: 16 night-enabled stores for 56 validated nights
-- Full store-night cost: INR 2,060,800
-- Test orders are excluded
-- Negative refund rows are not counted as new orders
+- Contribution margin per delivered order: night −₹21.52, day ₹97.17.
+- Night orders are 16.89% of delivered orders.
+- All four cities lose money at night. Hyderabad is worst per order (−₹52.14).
+- Free delivery raised delivered night orders per assigned user by 14.85%, but margin per user fell by ₹19.32.
 
-## Project structure
+## Where to look
 
-```text
-Zippto-Night-Owl/
-├── app.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-├── data/
-│   └── cleaned_orders.csv
-├── dataset/
-│   └── raw/
-└── notebooks/
-    └── 01_data_exploration.ipynb
-```
+| Path | Contents |
+|---|---|
+| `reports/Zippto_Night_Owl_Final_Report.pdf` | Full report with all 12 answers and queries |
+| `reports/Zippto_Night_Owl_CFO_Memo.pdf` | One-page CFO memo |
+| `reports/M1` to `M7` (`.md`) | Data quality, unit economics, questions, experiment, AI usage |
+| `sql/` | DuckDB queries |
+| `notebooks/01_data_exploration.ipynb` | Cleaning and analysis |
+| `app.py` | Streamlit dashboard |
+| `data/`, `dataset/raw/` | Cleaned and raw data |
 
-## Local setup
-
-Create and activate a Python virtual environment, then install dependencies:
+## Run locally
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-```
-
-Run the dashboard:
-
-```powershell
 streamlit run app.py
 ```
-
-Open the local URL shown by Streamlit, typically `http://localhost:8501`.
-
-## Public deployment
-
-Deploy this repository to Streamlit Community Cloud:
-
-1. Push the project to GitHub.
-2. Sign in to Streamlit Community Cloud.
-3. Create a new app from the repository.
-4. Set the main file path to `app.py`.
-5. Use Python 3.11 or newer.
-6. Deploy and share the public app URL.
-
-The app reads files relative to `app.py`, so no absolute local paths are required.
