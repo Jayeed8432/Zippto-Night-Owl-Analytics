@@ -1,74 +1,68 @@
-# Zippto Night Owl Analytics 🌙
+# Zippto Night Owl - M5 Interactive Dashboard
 
-## Project Overview
+This Streamlit dashboard presents the validated Zippto Night Owl M1-M4 business analysis using the cleaned orders, experiment assignments, stores, rider costs, and cost sheet.
 
-Zippto Night Owl Analytics is an end-to-end Data Analytics project that investigates the profitability of midnight grocery delivery operations.
+## Features
 
-The project analyses approximately 300,000 orders across four Indian cities to determine whether night deliveries generate profit or loss.
+- KPI overview: delivered orders, GMV, AOV and contribution margin per delivered order
+- Night versus day orders, AOV, on-time percentage and contribution margin
+- City revenue and contribution margin comparison
+- Customer repeat rate and order frequency
+- Free-delivery versus control experiment outcomes
+- City, week, hour-band and experiment-group filters
 
-## Business Problem
+## Validated scope
 
-Zippto launched midnight-to-4 AM grocery delivery and introduced a free-delivery experiment for randomly assigned users.
+- Analysis period: 28 September 2026 to 22 November 2026
+- Night: 00:00:00 through 03:59:59 IST
+- Store-night scope: 16 night-enabled stores for 56 validated nights
+- Full store-night cost: INR 2,060,800
+- Test orders are excluded
+- Negative refund rows are not counted as new orders
 
-The CFO believes night operations are losing money, while the Growth team believes they improve customer retention.
+## Project structure
 
-The objective is to use data to evaluate these claims and provide actionable business recommendations.
+```text
+Zippto-Night-Owl/
+├── app.py
+├── requirements.txt
+├── README.md
+├── .gitignore
+├── data/
+│   └── cleaned_orders.csv
+├── dataset/
+│   └── raw/
+└── notebooks/
+    └── 01_data_exploration.ipynb
+```
 
-## Project Objectives
+## Local setup
 
-- Analyse night versus day order performance.
-- Calculate revenue and contribution margins.
-- Evaluate customer repeat behaviour.
-- Analyse the free-delivery experiment.
-- Identify operational inefficiencies.
-- Build an interactive business dashboard.
+Create and activate a Python virtual environment, then install dependencies:
 
-## Technology Stack
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-- Python
-- Pandas
-- NumPy
-- PostgreSQL
-- SQL
-- Power BI
-- SciPy
-- Git and GitHub
+Run the dashboard:
 
-## Project Workflow
+```powershell
+streamlit run app.py
+```
 
-1. Data Exploration
-2. Data Cleaning and Preprocessing
-3. Exploratory Data Analysis
-4. SQL Business Analysis
-5. Statistical Experiment Analysis
-6. Power BI Dashboard Development
-7. Business Recommendations
+Open the local URL shown by Streamlit, typically `http://localhost:8501`.
 
-## Business Questions
+## Public deployment
 
-The project answers 12 business questions covering:
+Deploy this repository to Streamlit Community Cloud:
 
-- Delivered orders
-- Net GMV by city
-- Night order percentage
-- Average order value
-- On-time delivery
-- Contribution margin
-- City profitability
-- Customer repeat rate
-- Refund rate
-- Duplicate records
-- UTC timestamp identification
-- Free-delivery experiment performance
+1. Push the project to GitHub.
+2. Sign in to Streamlit Community Cloud.
+3. Create a new app from the repository.
+4. Set the main file path to `app.py`.
+5. Use Python 3.11 or newer.
+6. Deploy and share the public app URL.
 
-## Project Status
-
-Currently working on Phase 1: Data Exploration and Understanding.
-
-More analysis, SQL queries, dashboard and final business recommendations will be added as the project progresses.
-
-## Author
-
-Jayeed Tamboli
-
-B.Tech CSE (AI & ML) | Data Analytics | Python | SQL | Power BI
+The app reads files relative to `app.py`, so no absolute local paths are required.

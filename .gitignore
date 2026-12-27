@@ -9,10 +9,6 @@ __pycache__/
 # Jupyter checkpoints
 .ipynb_checkpoints/
 
-# Raw dataset
-dataset/raw/*
-!dataset/raw/.gitkeep
-
 # Cleaned temporary data
 dataset/cleaned/*
 !dataset/cleaned/.gitkeep
